@@ -37,6 +37,22 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);b
 nav button{border:0;font-size:14px;color:var(--mute)}
 nav button[aria-current=page]{color:var(--acc);font-weight:700}
 #status{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--fg);color:var(--bg);padding:10px;border-radius:10px;text-align:center}
+.hero{align-items:center;text-align:center}
+.ring{--p:0;--c:var(--acc);width:220px;height:220px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center;transition:--p .6s}
+@property --p{syntax:"<number>";inherits:false;initial-value:0}
+.ring>div{width:188px;height:188px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px}
+.ring .big{font-size:32px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{width:auto;border-radius:22px;padding:8px 14px}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}
+button,.btn{cursor:pointer;touch-action:manipulation;transition:transform .1s}
+button:active,.btn:active{transform:scale(.95)}
+.page:not([hidden]){animation:in .25s}
+@keyframes in{from{opacity:.3;transform:translateY(8px)}}
+#status{display:flex;align-items:center;justify-content:center;gap:12px}
+#status button{width:auto;background:none;border:0;color:inherit;font-weight:700;text-decoration:underline}
+nav button span{display:block;font-size:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -46,14 +62,17 @@ nav button[aria-current=page]{color:var(--acc);font-weight:700}
 <div class="two"><select id="trip" aria-label="Trip"></select><button id="newTrip">New trip</button></div>
 
 <div class="page" id="p-home">
-  <div class="card">
-    <small id="heading"></small><div class="big" id="left"></div>
-    <div class="bar"><i id="fill"></i></div><small id="sub"></small><small id="daily"></small>
+  <div class="card hero">
+    <div class="ring" id="ring"><div><small id="heading"></small><div class="big" id="left"></div></div></div>
+    <small id="sub"></small><small id="daily"></small>
   </div>
   <form id="exp">
     <h2 id="expTitle">Add expense</h2>
     <input id="amt" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Amount ₹" aria-label="Amount" required>
-    <div class="two">
+    <div class="chips" id="quick"></div>
+    <div class="chips" id="catChips" role="group" aria-label="Category"></div>
+    <div class="chips" id="viaChips" role="group" aria-label="Paid via"></div>
+    <div hidden>
       <select id="cat" aria-label="Category"><option>Fuel</option><option>Food &amp; drinks</option><option>Stay</option><option>Repairs &amp; service</option><option>Tolls &amp; parking</option><option>Other</option></select>
       <select id="via" aria-label="Paid via"><option>UPI</option><option>Cash</option><option>Card</option></select>
     </div>
@@ -70,7 +89,7 @@ nav button[aria-current=page]{color:var(--acc);font-weight:700}
     <button class="main" id="expBtn">Add expense</button>
     <button type="button" id="cancel" hidden>Cancel edit</button>
   </form>
-  <div class="card"><h2>Expenses</h2><div id="list"></div></div>
+  <div class="card"><h2>Expenses</h2><div class="chips" id="filters"></div><div id="list"></div></div>
 </div>
 
 <div class="page" id="p-ride" hidden>
@@ -145,7 +164,7 @@ nav button[aria-current=page]{color:var(--acc);font-weight:700}
 </div>
 </main>
 <div id="status" role="status" hidden></div>
-<nav><button data-p="home">Expenses</button><button data-p="ride">Ride</button><button data-p="stats">Stats</button><button data-p="safety">Safety</button></nav>
+<nav><button data-p="home"><span aria-hidden="true">💸</span>Expenses</button><button data-p="ride"><span aria-hidden="true">🏍️</span>Ride</button><button data-p="stats"><span aria-hidden="true">📊</span>Stats</button><button data-p="safety"><span aria-hidden="true">🛟</span>Safety</button></nav>
 <script>
 const $=id=>document.getElementById(id), KEY='ride-wallet';
 const money=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
@@ -174,6 +193,18 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.te
 function btn(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
 function row(title,sub,...extra){const r=el('div',null,'row'),d=el('div',title);if(sub)d.append(el('small',sub));r.append(d,...extra);return r}
 function fill(id,nodes,empty){$(id).replaceChildren(...(nodes.length?nodes:[el('small',empty)]))}
+const ICON={'Fuel':'⛽','Food & drinks':'🍛','Stay':'🛏️','Repairs & service':'🔧','Tolls & parking':'🅿️','Other':'📦'};
+let filter='All';
+function chip(text,on,fn){const b=btn(text,fn);b.setAttribute('aria-pressed',on);return b}
+function chips(){
+  for(const [id,box] of [['cat','catChips'],['via','viaChips']])
+    $(box).replaceChildren(...[...$(id).options].map(o=>chip((id==='cat'?ICON[o.value]+' ':'')+o.value,$(id).value===o.value,()=>{$(id).value=o.value;$('fuelBox').hidden=$('cat').value!=='Fuel';chips()})));
+}
+function undoable(arr,x){
+  const i=arr.indexOf(x);arr.splice(i,1);if(x===editing)resetExp();save('Deleted.');
+  const u=btn('Undo',()=>{arr.splice(i,0,x);save('Restored.')});$('status').append(u);
+  clearTimeout(timer);timer=setTimeout(()=>$('status').hidden=true,6000);
+}
 function del(arr,x,what){return btn('Delete',()=>{if(confirm('Delete '+what+'?')){arr.splice(arr.indexOf(x),1);save('Deleted.')}})}
 function bars(id,entries){
   const max=Math.max(...entries.map(e=>e[1]),1);
@@ -219,13 +250,15 @@ function draw(){
   $('heading').textContent=t.budget?(over?'Over budget by':'Left to spend'):'Spent on this trip';
   $('left').textContent=money(t.budget?Math.abs(left):spent);$('left').className='big'+(over?' over':'');
   $('sub').textContent=t.budget?money(spent)+' spent of '+money(t.budget):'Set a budget under Stats.';
-  $('fill').style.width=(t.budget?Math.min(100,spent/t.budget*100):0)+'%';$('fill').className=over?'over':'';
+  $('ring').style.setProperty('--p',t.budget?Math.min(100,spent/t.budget*100):0);$('ring').style.setProperty('--c',over?'var(--bad)':'var(--acc)');
   const days=t.end>=today?Math.round((new Date(t.end)-new Date(today))/864e5)+1:0;
   $('daily').textContent='Today: '+money(sum(t.items.filter(x=>day(x.at)===today).map(x=>x.amt)))+(t.budget&&days&&left>0?'. About '+money(Math.floor(left/days))+' a day for '+days+' day(s), today included.':'');
-  fill('list',[...t.items].sort((a,b)=>b.at-a.at).map(x=>row(money(x.amt)+' · '+x.cat,[nice(day(x.at)),x.via,x.payer&&t.riders.length?'paid by '+x.payer:'',x.litres?x.litres+' L':'',x.note].filter(Boolean).join(' · '),btn('Edit',()=>edit(x)),del(t.items,x,'this expense'))),'No expenses yet.');
+  const used=['All',...new Set(t.items.map(x=>x.cat))];if(!used.includes(filter))filter='All';
+  $('filters').replaceChildren(...(used.length>2?used.map(c=>chip(c,filter===c,()=>{filter=c;draw()})):[]));
+  fill('list',t.items.filter(x=>filter==='All'||x.cat===filter).sort((a,b)=>b.at-a.at).map(x=>row((ICON[x.cat]||'')+' '+money(x.amt)+' · '+x.cat,[nice(day(x.at)),x.via,x.payer&&t.riders.length?'paid by '+x.payer:'',x.litres?x.litres+' L':'',x.note].filter(Boolean).join(' · '),btn('Edit',()=>edit(x)),btn('Delete',()=>undoable(t.items,x)))),'No expenses yet.');
   const sel=$('payer').value;
   $('payer').replaceChildren(...['Me',...t.riders].map(p=>el('option',p)));if(['Me',...t.riders].includes(sel))$('payer').value=sel;
-  $('splitBox').hidden=!t.riders.length;$('fuelBox').hidden=$('cat').value!=='Fuel';
+  chips();$('splitBox').hidden=!t.riders.length;$('fuelBox').hidden=$('cat').value!=='Fuel';
 
   const m=mileage(t);
   $('kmpl').textContent=m.litres?(m.km/m.litres).toFixed(1)+' km/l':'–';
@@ -275,6 +308,7 @@ function edit(x){
 }
 $('cat').onchange=()=>$('fuelBox').hidden=$('cat').value!=='Fuel';
 $('cancel').onclick=resetExp;
+$('quick').replaceChildren(...[50,100,200,500].map(n=>btn('+₹'+n,()=>$('amt').value=(+$('amt').value||0)+n)),btn('Clear',()=>$('amt').value=''));
 $('exp').onsubmit=e=>{
   e.preventDefault();const t=trip(),amt=+$('amt').value;if(!(amt>0))return;
   const d=$('date').value,old=editing;
