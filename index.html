@@ -2,16 +2,16 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#000000">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ride wallet</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ride wallet">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--fg:#17211f;--mute:#5b6a66;--line:#d5dddb;--acc:#0b6e5f;--on:#fff;--bad:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#101615;--card:#1a2321;--fg:#e8efed;--mute:#9db0ab;--line:#2d3a37;--acc:#4cc3ac;--on:#08211c;--bad:#ff8a80}}
+:root{color-scheme:dark;--bg:#000;--card:#111;--fg:#f2f2f2;--mute:#9a9a9a;--line:#2a2a2a;--acc:#ff9f43;--on:#000;--bad:#ff8a80}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 main{max-width:430px;margin:auto;padding-block:16px;display:flex;flex-direction:column;gap:14px}
@@ -89,7 +89,9 @@ nav button span{display:block;font-size:20px}
     <button class="main" id="expBtn">Add expense</button>
     <button type="button" id="cancel" hidden>Cancel edit</button>
   </form>
-  <div class="card"><h2>Expenses</h2><div class="chips" id="filters"></div><div id="list"></div></div>
+  <div class="card"><h2>Expenses</h2><input id="search" type="search" placeholder="Search note, category or payment" aria-label="Search expenses">
+    <div class="two"><select id="range" aria-label="Dates"><option value="0">All dates</option><option value="1">Today</option><option value="7">Last 7 days</option></select><select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="high">Highest amount</option><option value="low">Lowest amount</option></select></div>
+    <div class="chips" id="filters"></div><small id="shown"></small><div id="list"></div></div>
 </div>
 
 <div class="page" id="p-ride" hidden>
@@ -121,6 +123,17 @@ nav button span{display:block;font-size:20px}
 
 <div class="page" id="p-stats" hidden>
   <div class="card"><h2>By category</h2><div id="byCat"></div></div>
+  <form id="limits"><h2>Category limits ₹</h2><div id="limitBox" class="page"></div><button>Save limits</button></form>
+  <form id="prefs">
+    <h2>Controls</h2>
+    <label for="newCat">Add your own category</label>
+    <div class="two"><input id="newCat" maxlength="30" placeholder="e.g. Tickets"><button type="button" id="addCat">Add category</button></div>
+    <div class="chips" id="myCats"></div>
+    <label for="quickSet">Quick amounts, separated by commas</label><input id="quickSet" inputmode="text">
+    <label for="defVia">Default payment</label><select id="defVia"><option>UPI</option><option>Cash</option><option>Card</option></select>
+    <label for="accent">Accent colour</label><select id="accent"><option value="#ff9f43">Orange</option><option value="#ffd166">Amber</option><option value="#5aa9ff">Blue</option><option value="#c58cff">Purple</option><option value="#7ddc6f">Green</option></select>
+    <button class="main">Save controls</button>
+  </form>
   <div class="card"><h2>By day</h2><div id="byDay"></div></div>
   <div class="card"><h2>Who owes whom</h2><div id="owes"></div></div>
   <div class="card"><h2>Trip summary</h2><small id="summary" style="white-space:pre-line"></small><button id="share">Share summary</button></div>
@@ -196,9 +209,23 @@ function fill(id,nodes,empty){$(id).replaceChildren(...(nodes.length?nodes:[el('
 const ICON={'Fuel':'⛽','Food & drinks':'🍛','Stay':'🛏️','Repairs & service':'🔧','Tolls & parking':'🅿️','Other':'📦'};
 let filter='All';
 function chip(text,on,fn){const b=btn(text,fn);b.setAttribute('aria-pressed',on);return b}
+const BASE=[...$('cat').options].map(o=>o.value);
+const prefs=()=>({quick:[50,100,200,500],via:'UPI',accent:'#ff9f43',cats:[],...data.prefs,...(data.prefs?.accent==='#4cc3ac'?{accent:'#ff9f43'}:{})});
+function syncPrefs(){
+  const p=prefs(),sel=$('cat').value,all=[...new Set([...BASE,...p.cats,...data.trips.flatMap(t=>t.items.map(x=>x.cat))])];
+  $('cat').replaceChildren(...all.map(c=>el('option',c)));if(all.includes(sel))$('cat').value=sel;
+  document.documentElement.style.setProperty('--acc',p.accent);
+  $('quick').replaceChildren(...p.quick.map(n=>btn('+₹'+n,()=>$('amt').value=(+$('amt').value||0)+n)),btn('Clear',()=>$('amt').value=''));
+  $('myCats').replaceChildren(...p.cats.map(c=>btn(c+' ✕',()=>{data.prefs={...prefs(),cats:prefs().cats.filter(x=>x!==c)};save('Category removed. Old entries keep it.')})));
+}
+function prefsForm(){const p=prefs();$('quickSet').value=p.quick.join(', ');$('defVia').value=p.via;$('accent').value=p.accent}
+function limitForm(){
+  const l=trip().limits||{};
+  $('limitBox').replaceChildren(...[...$('cat').options].map(o=>{const w=el('label',o.value),i=el('input');i.type='number';i.min=0;i.inputMode='numeric';i.dataset.cat=o.value;i.value=l[o.value]||'';w.append(i);return w}));
+}
 function chips(){
   for(const [id,box] of [['cat','catChips'],['via','viaChips']])
-    $(box).replaceChildren(...[...$(id).options].map(o=>chip((id==='cat'?ICON[o.value]+' ':'')+o.value,$(id).value===o.value,()=>{$(id).value=o.value;$('fuelBox').hidden=$('cat').value!=='Fuel';chips()})));
+    $(box).replaceChildren(...[...$(id).options].map(o=>chip((id==='cat'?(ICON[o.value]||'🏷️')+' ':'')+o.value,$(id).value===o.value,()=>{$(id).value=o.value;$('fuelBox').hidden=$('cat').value!=='Fuel';chips()})));
 }
 function undoable(arr,x){
   const i=arr.indexOf(x);arr.splice(i,1);if(x===editing)resetExp();save('Deleted.');
@@ -244,7 +271,7 @@ function summaryText(t){
   return [t.name,'Total spent: '+money(spent),'Distance: '+km+' km in '+hrs+' h',km?'All-in cost per km: '+money(spent/km):'',m.litres?'Mileage: '+(m.km/m.litres).toFixed(1)+' km/l':''].filter(Boolean).join('\n');
 }
 function draw(){
-  const t=trip();data.current=t.id;
+  const t=trip();data.current=t.id;syncPrefs();
   $('trip').replaceChildren(...data.trips.map(x=>{const o=el('option',x.name);o.value=x.id;return o}));$('trip').value=t.id;
   const spent=sum(t.items.map(x=>x.amt)),left=t.budget-spent,over=t.budget&&left<0,today=day(Date.now());
   $('heading').textContent=t.budget?(over?'Over budget by':'Left to spend'):'Spent on this trip';
@@ -255,7 +282,10 @@ function draw(){
   $('daily').textContent='Today: '+money(sum(t.items.filter(x=>day(x.at)===today).map(x=>x.amt)))+(t.budget&&days&&left>0?'. About '+money(Math.floor(left/days))+' a day for '+days+' day(s), today included.':'');
   const used=['All',...new Set(t.items.map(x=>x.cat))];if(!used.includes(filter))filter='All';
   $('filters').replaceChildren(...(used.length>2?used.map(c=>chip(c,filter===c,()=>{filter=c;draw()})):[]));
-  fill('list',t.items.filter(x=>filter==='All'||x.cat===filter).sort((a,b)=>b.at-a.at).map(x=>row((ICON[x.cat]||'')+' '+money(x.amt)+' · '+x.cat,[nice(day(x.at)),x.via,x.payer&&t.riders.length?'paid by '+x.payer:'',x.litres?x.litres+' L':'',x.note].filter(Boolean).join(' · '),btn('Edit',()=>edit(x)),btn('Delete',()=>undoable(t.items,x)))),'No expenses yet.');
+  const q=$('search').value.trim().toLowerCase(),n=+$('range').value,from=n?day(Date.now()-(n-1)*864e5):'',order={new:(a,b)=>b.at-a.at,old:(a,b)=>a.at-b.at,high:(a,b)=>b.amt-a.amt,low:(a,b)=>a.amt-b.amt};
+  const found=t.items.filter(x=>(filter==='All'||x.cat===filter)&&day(x.at)>=from&&(!q||[x.note,x.cat,x.via,x.payer].join(' ').toLowerCase().includes(q))).sort(order[$('sort').value]);
+  $('shown').textContent=found.length?found.length+' shown, '+money(sum(found.map(x=>x.amt))):'';
+  fill('list',found.map(x=>row((ICON[x.cat]||'🏷️')+' '+money(x.amt)+' · '+x.cat,[nice(day(x.at)),x.via,x.payer&&t.riders.length?'paid by '+x.payer:'',x.litres?x.litres+' L':'',x.note].filter(Boolean).join(' · '),btn('Repeat',()=>{t.items.push({...x,id:uid(),at:Date.now(),odo:0,litres:0,full:false});save('Added '+money(x.amt)+' again.')}),btn('Edit',()=>edit(x)),btn('Delete',()=>undoable(t.items,x)))),t.items.length?'Nothing matches.':'No expenses yet.');
   const sel=$('payer').value;
   $('payer').replaceChildren(...['Me',...t.riders].map(p=>el('option',p)));if(['Me',...t.riders].includes(sel))$('payer').value=sel;
   chips();$('splitBox').hidden=!t.riders.length;$('fuelBox').hidden=$('cat').value!=='Fuel';
@@ -278,6 +308,8 @@ function draw(){
 
   const cats={},dates={};t.items.forEach(x=>{cats[x.cat]=(cats[x.cat]||0)+x.amt;dates[day(x.at)]=(dates[day(x.at)]||0)+x.amt});
   bars('byCat',Object.entries(cats).sort((a,b)=>b[1]-a[1]));
+  const over_=Object.entries(t.limits||{}).filter(([c,v])=>v&&(cats[c]||0)>v).map(([c,v])=>c+' is '+money(cats[c]-v)+' over its limit');
+  if(over_.length){$('daily').textContent+=' '+over_.join('. ')+'.';$('byCat').append(el('small',over_.join('. ')+'.','over'))}
   bars('byDay',Object.entries(dates).sort().map(([d,v])=>[nice(d),v]));
   fill('owes',settle(t).map(([a,b,v])=>row(a==='Me'?'You owe '+b:b==='Me'?a+' owes you':a+' owes '+b,'',el('b',money(v)))),t.riders.length?'All settled.':'Add riders in trip settings to split costs.');
   $('summary').textContent=summaryText(t);
@@ -297,7 +329,7 @@ function draw(){
 }
 function settingsForm(){const t=trip();$('tname').value=t.name;$('budget').value=t.budget||'';$('end').value=t.end;$('riders').value=t.riders.join(', ')}
 function resetExp(){
-  editing=null;$('exp').reset();$('date').value=day(Date.now());
+  editing=null;$('exp').reset();$('date').value=day(Date.now());$('via').value=prefs().via;
   $('expTitle').textContent=$('expBtn').textContent='Add expense';$('cancel').hidden=true;draw();
 }
 function edit(x){
@@ -308,7 +340,14 @@ function edit(x){
 }
 $('cat').onchange=()=>$('fuelBox').hidden=$('cat').value!=='Fuel';
 $('cancel').onclick=resetExp;
-$('quick').replaceChildren(...[50,100,200,500].map(n=>btn('+₹'+n,()=>$('amt').value=(+$('amt').value||0)+n)),btn('Clear',()=>$('amt').value=''));
+$('search').oninput=$('range').onchange=$('sort').onchange=draw;
+$('limits').onsubmit=e=>{e.preventDefault();trip().limits=Object.fromEntries([...$('limitBox').querySelectorAll('input')].filter(i=>+i.value>0).map(i=>[i.dataset.cat,+i.value]));save('Limits saved.')};
+$('addCat').onclick=()=>{const c=$('newCat').value.trim();if(!c)return;data.prefs={...prefs(),cats:[...new Set([...prefs().cats,c])]};$('newCat').value='';save('Category added.');limitForm()};
+$('prefs').onsubmit=e=>{
+  e.preventDefault();const quick=$('quickSet').value.split(',').map(Number).filter(n=>n>0).slice(0,6);
+  data.prefs={...prefs(),quick:quick.length?quick:[50,100,200,500],via:$('defVia').value,accent:$('accent').value};
+  $('via').value=data.prefs.via;save('Controls saved.');prefsForm();
+};
 $('exp').onsubmit=e=>{
   e.preventDefault();const t=trip(),amt=+$('amt').value;if(!(amt>0))return;
   const d=$('date').value,old=editing;
@@ -342,7 +381,7 @@ const cardForm=()=>{for(const i of $('card').querySelectorAll('input'))i.value=d
 form('card',v=>{data.card=v;save('Card saved.')});
 form('check',(v,f)=>{data.checks.push({id:uid(),name:v.item.trim(),done:false});f.reset();save()});
 $('uncheck').onclick=()=>{data.checks.forEach(x=>x.done=false);save()};
-function switched(){resetExp();settingsForm();save()}
+function switched(){resetExp();settingsForm();limitForm();save()}
 $('trip').onchange=()=>{data.current=$('trip').value;switched()};
 $('newTrip').onclick=()=>{const n=(prompt('Name of the new trip')||'').trim();if(!n)return;const t=newTrip(n);data.trips.push(t);data.current=t.id;switched()};
 $('delTrip').onclick=()=>{
@@ -379,7 +418,7 @@ $('restore').onchange=async e=>{
     const d=JSON.parse(await e.target.files[0].text());
     const items=d.trips?d.trips.flatMap(t=>t.items):d.items;
     if(!Array.isArray(items)||!items.every(x=>Number.isFinite(x.amt)&&Number.isFinite(x.at)))throw 0;
-    data=upgrade(d);draw();resetExp();settingsForm();cardForm();save('Backup restored.');
+    data=upgrade(d);draw();resetExp();settingsForm();cardForm();prefsForm();limitForm();save('Backup restored.');
   }catch(err){data=before;draw();say('That file is not a Ride wallet backup.')}
   e.target.value='';
 };
@@ -388,7 +427,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   ['home','ride','stats','safety'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p);scrollTo(0,0);
 });
 document.querySelector('nav button').setAttribute('aria-current','page');
-resetExp();resetRide();settingsForm();cardForm();
+resetExp();resetRide();settingsForm();cardForm();prefsForm();limitForm();
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)
