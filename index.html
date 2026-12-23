@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ride wallet</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ride wallet">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--fg:#17211f;--mute:#5b6a66;--line:#d5dddb;--acc:#0b6e5f;--on:#fff;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#101615;--card:#1a2321;--fg:#e8efed;--mute:#9db0ab;--line:#2d3a37;--acc:#4cc3ac;--on:#08211c;--bad:#ff8a80}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
+main{max-width:430px;margin:auto;padding-block:16px;display:flex;flex-direction:column;gap:14px}
+section,form{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+small{color:var(--mute);font-size:13px}
+.big{font-size:40px;font-weight:700}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.over{color:var(--bad)}.bar i.over{background:var(--bad)}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%;box-sizing:border-box}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.main{background:var(--acc);color:var(--on);border:0;font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+li div{flex:1;min-width:0;overflow-wrap:anywhere}
+li small{display:block}
+li button{width:auto;border:0;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Ride wallet</h1>
+<small id="net">Preparing offline use. Stay online.</small>
+<section>
+  <small id="heading">Spent on this trip</small>
+  <div class="big" id="left">₹0</div>
+  <div class="bar"><i id="fill"></i></div>
+  <small id="sub"></small>
+  <div class="two"><input id="budget" type="number" min="0" inputmode="numeric" placeholder="Trip budget ₹" aria-label="Trip budget"><button id="save">Save budget</button></div>
+</section>
+<form id="f">
+  <input id="amt" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Amount ₹" aria-label="Amount" required>
+  <div class="two">
+    <select id="cat" aria-label="Category"><option>Fuel</option><option>Food &amp; drinks</option><option>Stay</option><option>Repairs &amp; service</option><option>Tolls &amp; parking</option><option>Other</option></select>
+    <select id="via" aria-label="Paid via"><option>UPI</option><option>Cash</option><option>Card</option></select>
+  </div>
+  <input id="note" placeholder="Note (optional)" aria-label="Note" maxlength="100">
+  <button class="main">Add expense</button>
+  <small id="status" role="status"></small>
+</form>
+<section><small>By category</small><ul id="cats"></ul></section>
+<section><small>Expenses</small><ul id="list"></ul></section>
+<section>
+  <small>Back up when you can. Your data is only on this phone.</small>
+  <div class="two"><button id="backup">Back up</button><button id="csv">Export CSV</button></div>
+  <small>Restore from a backup file (replaces what is here):</small>
+  <input id="restore" type="file" accept=".json,application/json" aria-label="Restore backup">
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id), KEY='ride-wallet';
+const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+let data={budget:0,items:[]};
+try{data=JSON.parse(localStorage.getItem(KEY))||data}catch(e){}
+function save(msg){
+  try{localStorage.setItem(KEY,JSON.stringify(data));$('status').textContent=msg}
+  catch(e){$('status').textContent='Could not save on this phone. Note this expense elsewhere.'}
+  draw();
+}
+function row(title,sub,amount){
+  const li=document.createElement('li'),d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b');
+  d.textContent=title;s.textContent=sub;d.append(s);b.textContent=money(amount);li.append(d,b);return li;
+}
+function draw(){
+  const spent=data.items.reduce((s,x)=>s+x.amt,0),left=data.budget-spent,over=data.budget&&left<0;
+  $('heading').textContent=data.budget?(over?'Over budget by':'Left to spend'):'Spent on this trip';
+  $('left').textContent=money(data.budget?Math.abs(left):spent);
+  $('left').className='big'+(over?' over':'');
+  $('sub').textContent=data.budget?money(spent)+' spent of '+money(data.budget):'Set a budget to see what is left.';
+  $('fill').style.width=(data.budget?Math.min(100,spent/data.budget*100):0)+'%';
+  $('fill').className=over?'over':'';
+  const totals={};data.items.forEach(x=>totals[x.cat]=(totals[x.cat]||0)+x.amt);
+  $('cats').replaceChildren(...Object.entries(totals).map(([c,v])=>row(c,'',v)));
+  $('list').replaceChildren(...[...data.items].reverse().map(x=>{
+    const li=row(x.cat+(x.note?' · '+x.note:''),new Date(x.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+x.via,x.amt);
+    const r=document.createElement('button');r.textContent='✕';r.setAttribute('aria-label','Delete expense');
+    r.onclick=()=>{if(r.textContent==='✕'){r.textContent='Delete?';return}data.items=data.items.filter(i=>i!==x);save('Deleted.')};
+    li.append(r);return li;
+  }));
+}
+$('f').onsubmit=e=>{
+  e.preventDefault();const amt=+$('amt').value;if(!(amt>0))return;
+  data.items.push({amt,cat:$('cat').value,via:$('via').value,note:$('note').value.trim(),at:Date.now()});
+  $('amt').value=$('note').value='';save('Added '+money(amt)+'.');
+};
+$('save').onclick=()=>{data.budget=Math.max(0,+$('budget').value||0);$('budget').value='';save('Budget saved.')};
+async function give(name,type,text){
+  const file=new File([text],name,{type});
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
+}
+$('backup').onclick=()=>give('ride-wallet-backup.json','application/json',JSON.stringify(data));
+$('csv').onclick=()=>{
+  const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  const rows=data.items.map(x=>[new Date(x.at).toLocaleDateString('en-CA'),x.cat,x.note,x.via,x.amt].map(q).join(','));
+  give('ride-expenses.csv','text/csv','\ufeffDate,Category,Note,Paid via,Amount\n'+rows.join('\n'));
+};
+$('restore').onchange=async e=>{
+  try{
+    const d=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(d.items)||!d.items.every(x=>Number.isFinite(x.amt)&&Number.isFinite(x.at)))throw 0;
+    data={budget:+d.budget||0,items:d.items};save('Backup restored.');
+  }catch(err){$('status').textContent='That file is not a Ride wallet backup.'}
+  e.target.value='';
+};
+draw();
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)
+    .then(()=>$('net').textContent='Ready to use offline.')
+    .catch(()=>$('net').textContent='Offline use is not set up. Reopen while online.');
+}else $('net').textContent='This browser cannot use the app offline.';
+</script>
+</body>
+</html>

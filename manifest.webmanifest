@@ -1,0 +1,9 @@
+{
+  "name": "Ride wallet",
+  "short_name": "Ride wallet",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101615",
+  "theme_color": "#0b6e5f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
