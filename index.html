@@ -12,112 +12,349 @@
 <style>
 :root{color-scheme:light dark;--bg:#eef1f0;--card:#fff;--fg:#17211f;--mute:#5b6a66;--line:#d5dddb;--acc:#0b6e5f;--on:#fff;--bad:#b3261e}
 @media (prefers-color-scheme:dark){:root{--bg:#101615;--card:#1a2321;--fg:#e8efed;--mute:#9db0ab;--line:#2d3a37;--acc:#4cc3ac;--on:#08211c;--bad:#ff8a80}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px,env(safe-area-inset-left))}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 main{max-width:430px;margin:auto;padding-block:16px;display:flex;flex-direction:column;gap:14px}
-section,form{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
-h1{font-size:20px;margin:0}
-small{color:var(--mute);font-size:13px}
+.page{display:flex;flex-direction:column;gap:14px}[hidden]{display:none!important}
+.card,form{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0}
+small,label{color:var(--mute);font-size:13px}
 .big{font-size:40px;font-weight:700}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.bar i{display:block;height:100%;background:var(--acc)}
 .over{color:var(--bad)}.bar i.over{background:var(--bad)}
-input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%;box-sizing:border-box}
+input,select,button,.btn{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%;min-height:44px}
+input[type=checkbox]{width:22px;min-height:22px}
+label.check{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--fg)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .main{background:var(--acc);color:var(--on);border:0;font-weight:600}
-ul{list-style:none;margin:0;padding:0}
-li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
-li div{flex:1;min-width:0;overflow-wrap:anywhere}
-li small{display:block}
-li button{width:auto;border:0;color:var(--mute)}
+.btn{display:block;text-align:center;text-decoration:none}
+.sos{background:#b3261e;color:#fff;border:0;font-weight:700}
+.row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}.row small{display:block}
+.row button,.row a{width:auto;min-height:36px;padding:4px 8px;border:0;color:var(--acc);background:none;text-decoration:none}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{border:0;font-size:14px;color:var(--mute)}
+nav button[aria-current=page]{color:var(--acc);font-weight:700}
+#status{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom));background:var(--fg);color:var(--bg);padding:10px;border-radius:10px;text-align:center}
 </style>
 </head>
 <body>
 <main>
 <h1>Ride wallet</h1>
 <small id="net">Preparing offline use. Stay online.</small>
-<section>
-  <small id="heading">Spent on this trip</small>
-  <div class="big" id="left">₹0</div>
-  <div class="bar"><i id="fill"></i></div>
-  <small id="sub"></small>
-  <div class="two"><input id="budget" type="number" min="0" inputmode="numeric" placeholder="Trip budget ₹" aria-label="Trip budget"><button id="save">Save budget</button></div>
-</section>
-<form id="f">
-  <input id="amt" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Amount ₹" aria-label="Amount" required>
-  <div class="two">
-    <select id="cat" aria-label="Category"><option>Fuel</option><option>Food &amp; drinks</option><option>Stay</option><option>Repairs &amp; service</option><option>Tolls &amp; parking</option><option>Other</option></select>
-    <select id="via" aria-label="Paid via"><option>UPI</option><option>Cash</option><option>Card</option></select>
+<div class="two"><select id="trip" aria-label="Trip"></select><button id="newTrip">New trip</button></div>
+
+<div class="page" id="p-home">
+  <div class="card">
+    <small id="heading"></small><div class="big" id="left"></div>
+    <div class="bar"><i id="fill"></i></div><small id="sub"></small><small id="daily"></small>
   </div>
-  <input id="note" placeholder="Note (optional)" aria-label="Note" maxlength="100">
-  <button class="main">Add expense</button>
-  <small id="status" role="status"></small>
-</form>
-<section><small>By category</small><ul id="cats"></ul></section>
-<section><small>Expenses</small><ul id="list"></ul></section>
-<section>
-  <small>Back up when you can. Your data is only on this phone.</small>
-  <div class="two"><button id="backup">Back up</button><button id="csv">Export CSV</button></div>
-  <small>Restore from a backup file (replaces what is here):</small>
-  <input id="restore" type="file" accept=".json,application/json" aria-label="Restore backup">
-</section>
+  <form id="exp">
+    <h2 id="expTitle">Add expense</h2>
+    <input id="amt" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Amount ₹" aria-label="Amount" required>
+    <div class="two">
+      <select id="cat" aria-label="Category"><option>Fuel</option><option>Food &amp; drinks</option><option>Stay</option><option>Repairs &amp; service</option><option>Tolls &amp; parking</option><option>Other</option></select>
+      <select id="via" aria-label="Paid via"><option>UPI</option><option>Cash</option><option>Card</option></select>
+    </div>
+    <div id="fuelBox" class="page">
+      <div class="two"><input id="litres" type="number" min="0" step="any" inputmode="decimal" placeholder="Litres" aria-label="Litres"><input id="odo" type="number" min="0" step="any" inputmode="decimal" placeholder="Odometer km" aria-label="Odometer"></div>
+      <label class="check"><input type="checkbox" id="full" checked>Filled to full tank</label>
+    </div>
+    <input id="date" type="date" aria-label="Date" required>
+    <div id="splitBox" class="page">
+      <label for="payer">Paid by</label><select id="payer"></select>
+      <label class="check"><input type="checkbox" id="shared" checked>Split equally among all riders</label>
+    </div>
+    <input id="note" placeholder="Note (optional)" aria-label="Note" maxlength="100">
+    <button class="main" id="expBtn">Add expense</button>
+    <button type="button" id="cancel" hidden>Cancel edit</button>
+  </form>
+  <div class="card"><h2>Expenses</h2><div id="list"></div></div>
+</div>
+
+<div class="page" id="p-ride" hidden>
+  <div class="card"><h2>Mileage</h2><div class="big" id="kmpl">–</div><small id="mileSub"></small></div>
+  <form id="ride">
+    <h2>Ride log</h2>
+    <input name="date" type="date" aria-label="Date" required>
+    <div class="two"><input name="from" placeholder="From" aria-label="From" required><input name="to" placeholder="To" aria-label="To" required></div>
+    <div class="two"><input name="km" type="number" min="0" step="any" inputmode="decimal" placeholder="Km" aria-label="Kilometres"><input name="hours" type="number" min="0" step="any" inputmode="decimal" placeholder="Hours" aria-label="Hours"></div>
+    <button class="main">Add ride</button><div id="rides"></div>
+  </form>
+  <form id="svc">
+    <h2>Service reminders</h2>
+    <div class="two"><input id="nowOdo" type="number" min="0" inputmode="numeric" placeholder="Odometer now" aria-label="Current odometer"><button type="button" id="setOdo">Update km</button></div>
+    <small id="odoText"></small><div id="services"></div>
+    <input name="name" placeholder="Task, e.g. Chain lube" aria-label="Task" required>
+    <div class="two"><input name="every" type="number" min="1" inputmode="numeric" placeholder="Every km" aria-label="Every how many km" required><input name="last" type="number" min="0" inputmode="numeric" placeholder="Last done at km" aria-label="Last done at km" required></div>
+    <button>Add reminder</button>
+    <small>Set intervals from your owner's manual.</small>
+  </form>
+  <form id="place">
+    <h2>Saved places</h2>
+    <input name="name" placeholder="Place name" aria-label="Place name" required>
+    <select name="type" aria-label="Type"><option>Fuel stop</option><option>Stay</option><option>Food</option><option>Mechanic</option><option>Other</option></select>
+    <label class="check"><input type="checkbox" name="gps" checked>Save my current location</label>
+    <button>Save place</button><div id="places"></div>
+  </form>
+</div>
+
+<div class="page" id="p-stats" hidden>
+  <div class="card"><h2>By category</h2><div id="byCat"></div></div>
+  <div class="card"><h2>By day</h2><div id="byDay"></div></div>
+  <div class="card"><h2>Who owes whom</h2><div id="owes"></div></div>
+  <div class="card"><h2>Trip summary</h2><small id="summary" style="white-space:pre-line"></small><button id="share">Share summary</button></div>
+  <form id="setup">
+    <h2>Trip settings</h2>
+    <label for="tname">Trip name</label><input id="tname" required>
+    <label for="budget">Budget ₹</label><input id="budget" type="number" min="0" inputmode="numeric">
+    <label for="end">Last day of trip</label><input id="end" type="date">
+    <label for="riders">Other riders, separated by commas</label><input id="riders" placeholder="Arun, Vivek">
+    <button class="main">Save settings</button>
+    <button type="button" id="delTrip">Delete this trip</button>
+  </form>
+  <div class="card">
+    <h2>Backup</h2><small>Your data is only on this phone.</small>
+    <div class="two"><button id="backup">Back up</button><button id="csv">Export CSV</button></div>
+    <label for="restore">Restore a backup (replaces everything here)</label>
+    <input id="restore" type="file" accept=".json,application/json">
+  </div>
+</div>
+
+<div class="page" id="p-safety" hidden>
+  <div class="card">
+    <h2>SOS</h2>
+    <a class="btn sos" href="tel:112">Call 112 (emergency)</a>
+    <div id="sosLinks" class="page"></div>
+    <button id="locate">Get my location for the text</button>
+    <small>Calls and texts need mobile signal. A text opens as a draft that you must send.</small>
+  </div>
+  <form id="card">
+    <h2>Emergency card</h2>
+    <input name="me" placeholder="Your name" aria-label="Your name">
+    <input name="blood" placeholder="Blood group" aria-label="Blood group">
+    <input name="insurance" placeholder="Insurance policy number" aria-label="Insurance policy number">
+    <input name="medical" placeholder="Medical notes (optional)" aria-label="Medical notes">
+    <div class="two"><input name="n1" placeholder="Contact 1 name" aria-label="Contact 1 name"><input name="p1" type="tel" placeholder="Phone" aria-label="Contact 1 phone"></div>
+    <div class="two"><input name="n2" placeholder="Contact 2 name" aria-label="Contact 2 name"><input name="p2" type="tel" placeholder="Phone" aria-label="Contact 2 phone"></div>
+    <button class="main">Save card</button>
+    <small>This card is included in your backup file.</small>
+  </form>
+  <form id="check"><h2>Ride checklist</h2><div id="checks"></div><input name="item" placeholder="Add an item" aria-label="New item" required><button>Add item</button><button type="button" id="uncheck">Untick all</button></form>
+</div>
 </main>
+<div id="status" role="status" hidden></div>
+<nav><button data-p="home">Expenses</button><button data-p="ride">Ride</button><button data-p="stats">Stats</button><button data-p="safety">Safety</button></nav>
 <script>
 const $=id=>document.getElementById(id), KEY='ride-wallet';
-const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
-let data={budget:0,items:[]};
-try{data=JSON.parse(localStorage.getItem(KEY))||data}catch(e){}
-function save(msg){
-  try{localStorage.setItem(KEY,JSON.stringify(data));$('status').textContent=msg}
-  catch(e){$('status').textContent='Could not save on this phone. Note this expense elsewhere.'}
+const money=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN');
+const day=t=>new Date(t).toLocaleDateString('en-CA');
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sum=a=>a.reduce((s,x)=>s+x,0);
+const newTrip=name=>({id:uid(),name,budget:0,end:'',riders:[],items:[],rides:[],places:[]});
+const defaults=['Driving licence','Registration (RC)','Insurance','PUC certificate','Helmet','Riding jacket and gloves','Toolkit','Puncture kit','First aid kit','Phone charger or power bank','Water'];
+function upgrade(d){
+  if(d&&Array.isArray(d.trips)&&d.trips.length)return d;
+  const t=newTrip('My trip');
+  if(d&&Array.isArray(d.items)){t.budget=+d.budget||0;t.items=d.items.map(x=>({id:uid(),...x}))}
+  return {trips:[t],current:t.id,card:{},odo:0,services:[],checks:defaults.map(n=>({id:uid(),name:n,done:false}))};
+}
+let data,editing=null,here='';
+try{const raw=localStorage.getItem(KEY);data=upgrade(JSON.parse(raw));if(raw&&!localStorage.getItem(KEY+'-v1'))localStorage.setItem(KEY+'-v1',raw)}catch(e){data=upgrade()}
+const trip=()=>data.trips.find(t=>t.id===data.current)||data.trips[0];
+let timer;
+function say(m){$('status').textContent=m;$('status').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('status').hidden=true,2500)}
+function save(m){
+  try{localStorage.setItem(KEY,JSON.stringify(data));if(m)say(m)}catch(e){say('Could not save on this phone. Note it elsewhere.')}
   draw();
 }
-function row(title,sub,amount){
-  const li=document.createElement('li'),d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b');
-  d.textContent=title;s.textContent=sub;d.append(s);b.textContent=money(amount);li.append(d,b);return li;
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn){const b=el('button',text);b.type='button';b.onclick=fn;return b}
+function row(title,sub,...extra){const r=el('div',null,'row'),d=el('div',title);if(sub)d.append(el('small',sub));r.append(d,...extra);return r}
+function fill(id,nodes,empty){$(id).replaceChildren(...(nodes.length?nodes:[el('small',empty)]))}
+function del(arr,x,what){return btn('Delete',()=>{if(confirm('Delete '+what+'?')){arr.splice(arr.indexOf(x),1);save('Deleted.')}})}
+function bars(id,entries){
+  const max=Math.max(...entries.map(e=>e[1]),1);
+  fill(id,entries.map(([n,v])=>{const w=el('div',null,'page'),b=el('div',null,'bar'),i=el('i');w.style.gap='4px';i.style.width=v/max*100+'%';b.append(i);w.append(el('small',n+' · '+money(v)),b);return w}),'No expenses yet.');
+}
+function mileage(t){
+  const f=t.items.filter(x=>x.cat==='Fuel'&&x.odo>0).sort((a,b)=>a.odo-b.odo);
+  let start=null,l=0,c=0,km=0,litres=0,cost=0,gap=false;
+  for(const x of f){
+    if(start){if(x.litres>0){l+=x.litres;c+=x.amt}else gap=true}
+    if(x.full){
+      if(start&&!gap&&x.odo>start){km+=x.odo-start;litres+=l;cost+=c}
+      start=x.odo;l=c=0;gap=false;
+    }
+  }
+  return {km,litres,cost};
+}
+function settle(t){
+  const people=['Me',...t.riders],bal=Object.fromEntries(people.map(p=>[p,0]));
+  t.items.forEach(x=>{
+    const payer=x.payer||'Me';
+    if(!x.split||x.split.length<2)return;
+    bal[payer]=(bal[payer]||0)+x.amt;
+    x.split.forEach(p=>bal[p]=(bal[p]||0)-x.amt/x.split.length);
+  });
+  const give=Object.entries(bal).filter(e=>e[1]<-.5),get=Object.entries(bal).filter(e=>e[1]>.5),out=[];
+  let i=0,j=0;
+  while(i<give.length&&j<get.length){
+    const a=Math.min(-give[i][1],get[j][1]);
+    out.push([give[i][0],get[j][0],a]);give[i][1]+=a;get[j][1]-=a;
+    if(give[i][1]>-.5)i++;if(get[j][1]<.5)j++;
+  }
+  return out;
+}
+function summaryText(t){
+  const spent=sum(t.items.map(x=>x.amt)),km=sum(t.rides.map(r=>r.km||0)),hrs=sum(t.rides.map(r=>r.hours||0)),m=mileage(t);
+  return [t.name,'Total spent: '+money(spent),'Distance: '+km+' km in '+hrs+' h',km?'All-in cost per km: '+money(spent/km):'',m.litres?'Mileage: '+(m.km/m.litres).toFixed(1)+' km/l':''].filter(Boolean).join('\n');
 }
 function draw(){
-  const spent=data.items.reduce((s,x)=>s+x.amt,0),left=data.budget-spent,over=data.budget&&left<0;
-  $('heading').textContent=data.budget?(over?'Over budget by':'Left to spend'):'Spent on this trip';
-  $('left').textContent=money(data.budget?Math.abs(left):spent);
-  $('left').className='big'+(over?' over':'');
-  $('sub').textContent=data.budget?money(spent)+' spent of '+money(data.budget):'Set a budget to see what is left.';
-  $('fill').style.width=(data.budget?Math.min(100,spent/data.budget*100):0)+'%';
-  $('fill').className=over?'over':'';
-  const totals={};data.items.forEach(x=>totals[x.cat]=(totals[x.cat]||0)+x.amt);
-  $('cats').replaceChildren(...Object.entries(totals).map(([c,v])=>row(c,'',v)));
-  $('list').replaceChildren(...[...data.items].reverse().map(x=>{
-    const li=row(x.cat+(x.note?' · '+x.note:''),new Date(x.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})+' · '+x.via,x.amt);
-    const r=document.createElement('button');r.textContent='✕';r.setAttribute('aria-label','Delete expense');
-    r.onclick=()=>{if(r.textContent==='✕'){r.textContent='Delete?';return}data.items=data.items.filter(i=>i!==x);save('Deleted.')};
-    li.append(r);return li;
-  }));
+  const t=trip();data.current=t.id;
+  $('trip').replaceChildren(...data.trips.map(x=>{const o=el('option',x.name);o.value=x.id;return o}));$('trip').value=t.id;
+  const spent=sum(t.items.map(x=>x.amt)),left=t.budget-spent,over=t.budget&&left<0,today=day(Date.now());
+  $('heading').textContent=t.budget?(over?'Over budget by':'Left to spend'):'Spent on this trip';
+  $('left').textContent=money(t.budget?Math.abs(left):spent);$('left').className='big'+(over?' over':'');
+  $('sub').textContent=t.budget?money(spent)+' spent of '+money(t.budget):'Set a budget under Stats.';
+  $('fill').style.width=(t.budget?Math.min(100,spent/t.budget*100):0)+'%';$('fill').className=over?'over':'';
+  const days=t.end>=today?Math.round((new Date(t.end)-new Date(today))/864e5)+1:0;
+  $('daily').textContent='Today: '+money(sum(t.items.filter(x=>day(x.at)===today).map(x=>x.amt)))+(t.budget&&days&&left>0?'. About '+money(Math.floor(left/days))+' a day for '+days+' day(s), today included.':'');
+  fill('list',[...t.items].sort((a,b)=>b.at-a.at).map(x=>row(money(x.amt)+' · '+x.cat,[nice(day(x.at)),x.via,x.payer&&t.riders.length?'paid by '+x.payer:'',x.litres?x.litres+' L':'',x.note].filter(Boolean).join(' · '),btn('Edit',()=>edit(x)),del(t.items,x,'this expense'))),'No expenses yet.');
+  const sel=$('payer').value;
+  $('payer').replaceChildren(...['Me',...t.riders].map(p=>el('option',p)));if(['Me',...t.riders].includes(sel))$('payer').value=sel;
+  $('splitBox').hidden=!t.riders.length;$('fuelBox').hidden=$('cat').value!=='Fuel';
+
+  const m=mileage(t);
+  $('kmpl').textContent=m.litres?(m.km/m.litres).toFixed(1)+' km/l':'–';
+  $('mileSub').textContent=m.litres?'Fuel cost '+money(m.cost/m.km)+' per km, over '+m.km+' km.':'Add two full-tank fuel expenses with litres and odometer.';
+  fill('rides',[...t.rides].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>row(r.from+' → '+r.to,nice(r.date)+' · '+(r.km||0)+' km · '+(r.hours||0)+' h',del(t.rides,r,'this ride'))),'No rides logged.');
+  const odo=Math.max(data.odo||0,...data.trips.flatMap(x=>x.items.map(i=>i.odo||0)));
+  $('odoText').textContent=odo?'Latest odometer: '+odo+' km':'Enter your odometer reading to see what is due.';
+  fill('services',data.services.map(s=>{
+    const due=s.last+s.every-odo,r=row(s.name,odo?(due<=0?'Due now ('+-due+' km over)':'Due in '+due+' km'):'Every '+s.every+' km',btn('Done',()=>{if(!odo)return say('Enter the odometer first.');s.last=odo;save('Marked done.')}),del(data.services,s,'this reminder'));
+    if(odo&&due<=0)r.classList.add('over');return r;
+  }),'No reminders yet.');
+  fill('places',t.places.map(p=>{
+    const extra=[del(t.places,p,'this place')];
+    if(p.lat!=null){const a=el('a','Map');a.href='https://maps.apple.com/?ll='+p.lat+','+p.lon+'&q='+encodeURIComponent(p.name);a.target='_blank';extra.unshift(a)}
+    return row(p.name,p.type+(p.lat!=null?'':' · no location'),...extra);
+  }),'No places saved.');
+
+  const cats={},dates={};t.items.forEach(x=>{cats[x.cat]=(cats[x.cat]||0)+x.amt;dates[day(x.at)]=(dates[day(x.at)]||0)+x.amt});
+  bars('byCat',Object.entries(cats).sort((a,b)=>b[1]-a[1]));
+  bars('byDay',Object.entries(dates).sort().map(([d,v])=>[nice(d),v]));
+  fill('owes',settle(t).map(([a,b,v])=>row(a==='Me'?'You owe '+b:b==='Me'?a+' owes you':a+' owes '+b,'',el('b',money(v)))),t.riders.length?'All settled.':'Add riders in trip settings to split costs.');
+  $('summary').textContent=summaryText(t);
+
+  const c=data.card;
+  const links=[];
+  [[c.n1,c.p1],[c.n2,c.p2]].forEach(([n,p])=>{
+    const num=(p||'').replace(/[^+\d]/g,'');if(!num)return;
+    const a=el('a','Call '+(n||num),'btn'),s=el('a','Text '+(n||num),'btn'),w=el('div',null,'two');
+    a.href='tel:'+num;s.href='sms:'+num+'&body='+encodeURIComponent('I need help. '+(c.me||'')+(here?' My location: '+here:''));w.append(a,s);links.push(w);
+  });
+  fill('sosLinks',links,'Add contacts in the emergency card below.');
+  fill('checks',data.checks.map(x=>{
+    const l=el('label',null,'check'),b=el('input');b.type='checkbox';b.checked=x.done;b.onchange=()=>{x.done=b.checked;save()};l.append(b,el('span',x.name));
+    const r=el('div',null,'row'),d=el('div');d.append(l);r.append(d,del(data.checks,x,x.name));return r;
+  }),'Nothing on the list.');
 }
-$('f').onsubmit=e=>{
-  e.preventDefault();const amt=+$('amt').value;if(!(amt>0))return;
-  data.items.push({amt,cat:$('cat').value,via:$('via').value,note:$('note').value.trim(),at:Date.now()});
-  $('amt').value=$('note').value='';save('Added '+money(amt)+'.');
+function settingsForm(){const t=trip();$('tname').value=t.name;$('budget').value=t.budget||'';$('end').value=t.end;$('riders').value=t.riders.join(', ')}
+function resetExp(){
+  editing=null;$('exp').reset();$('date').value=day(Date.now());
+  $('expTitle').textContent=$('expBtn').textContent='Add expense';$('cancel').hidden=true;draw();
+}
+function edit(x){
+  editing=x;$('amt').value=x.amt;$('cat').value=x.cat;$('via').value=x.via;$('note').value=x.note||'';$('date').value=day(x.at);
+  $('litres').value=x.litres||'';$('odo').value=x.odo||'';$('full').checked=x.full!==false;
+  draw();$('payer').value=x.payer||'Me';$('shared').checked=!!(x.split&&x.split.length>1);
+  $('expTitle').textContent='Edit expense';$('expBtn').textContent='Save changes';$('cancel').hidden=false;$('exp').scrollIntoView();
+}
+$('cat').onchange=()=>$('fuelBox').hidden=$('cat').value!=='Fuel';
+$('cancel').onclick=resetExp;
+$('exp').onsubmit=e=>{
+  e.preventDefault();const t=trip(),amt=+$('amt').value;if(!(amt>0))return;
+  const d=$('date').value,old=editing;
+  const fuel=$('cat').value==='Fuel';
+  const split=!t.riders.length?(old?old.split:undefined):!$('shared').checked?undefined:(old&&old.split&&old.split.length>1?old.split:['Me',...t.riders]);
+  const x={id:old?old.id:uid(),amt,cat:$('cat').value,via:$('via').value,note:$('note').value.trim(),
+    at:old&&day(old.at)===d?old.at:new Date(d+'T'+new Date().toTimeString().slice(0,8)).getTime(),
+    payer:t.riders.length?$('payer').value:(old?old.payer:'Me'),split,
+    litres:fuel?+$('litres').value||0:0,odo:fuel?+$('odo').value||0:0,full:fuel&&$('full').checked};
+  if(old)t.items[t.items.indexOf(old)]=x;else t.items.push(x);
+  resetExp();save(old?'Expense updated.':'Added '+money(amt)+'.');
 };
-$('save').onclick=()=>{data.budget=Math.max(0,+$('budget').value||0);$('budget').value='';save('Budget saved.')};
+function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();fn(Object.fromEntries(new FormData(e.target)),e.target)}}
+const resetRide=()=>{$('ride').reset();$('ride').elements.date.value=day(Date.now())};
+form('ride',v=>{trip().rides.push({id:uid(),date:v.date,from:v.from.trim(),to:v.to.trim(),km:+v.km||0,hours:+v.hours||0});resetRide();save('Ride added.')});
+form('svc',(v,f)=>{data.services.push({id:uid(),name:v.name.trim(),every:+v.every,last:+v.last});f.reset();save('Reminder added.')});
+$('setOdo').onclick=()=>{const n=+$('nowOdo').value;if(!(n>0))return say('Enter the reading first.');data.odo=n;$('nowOdo').value='';save('Odometer updated.')};
+form('place',(v,f)=>{
+  const t=trip(),p={id:uid(),name:v.name.trim(),type:v.type};
+  const done=m=>{t.places.push(p);f.reset();save(m)};
+  if(!v.gps||!navigator.geolocation)return done('Place saved.');
+  say('Finding your location…');
+  navigator.geolocation.getCurrentPosition(g=>{p.lat=g.coords.latitude.toFixed(5);p.lon=g.coords.longitude.toFixed(5);done('Place saved.')},()=>done('Saved without location.'),{timeout:20000,enableHighAccuracy:true});
+});
+$('locate').onclick=()=>{
+  if(!navigator.geolocation)return say('Location is not available.');
+  say('Finding your location…');
+  navigator.geolocation.getCurrentPosition(g=>{here='https://maps.apple.com/?q='+g.coords.latitude.toFixed(5)+','+g.coords.longitude.toFixed(5);draw();say('Location added. Now tap a Text button.')},()=>say('Could not get your location.'),{timeout:20000,enableHighAccuracy:true});
+};
+const cardForm=()=>{for(const i of $('card').querySelectorAll('input'))i.value=data.card[i.name]||''};
+form('card',v=>{data.card=v;save('Card saved.')});
+form('check',(v,f)=>{data.checks.push({id:uid(),name:v.item.trim(),done:false});f.reset();save()});
+$('uncheck').onclick=()=>{data.checks.forEach(x=>x.done=false);save()};
+function switched(){resetExp();settingsForm();save()}
+$('trip').onchange=()=>{data.current=$('trip').value;switched()};
+$('newTrip').onclick=()=>{const n=(prompt('Name of the new trip')||'').trim();if(!n)return;const t=newTrip(n);data.trips.push(t);data.current=t.id;switched()};
+$('delTrip').onclick=()=>{
+  if(!confirm('Delete "'+trip().name+'" and all its entries?'))return;
+  data.trips.splice(data.trips.indexOf(trip()),1);if(!data.trips.length)data.trips.push(newTrip('My trip'));
+  data.current=data.trips[0].id;switched();
+};
+$('setup').onsubmit=e=>{
+  e.preventDefault();const t=trip();
+  const riders=[...new Set($('riders').value.split(',').map(s=>s.trim()).filter(s=>s&&s!=='Me'))];
+  const gone=t.riders.filter(r=>!riders.includes(r)&&t.items.some(x=>x.payer===r||(x.split||[]).includes(r)));
+  if(gone.length){riders.push(...gone);say('Kept '+gone.join(', ')+': they have expenses.')}
+  t.name=$('tname').value.trim()||t.name;t.budget=Math.max(0,+$('budget').value||0);t.end=$('end').value;t.riders=riders;
+  save(gone.length?'':'Settings saved.');settingsForm();
+};
 async function give(name,type,text){
   const file=new File([text],name,{type});
   if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
+  const a=el('a');a.href=URL.createObjectURL(file);a.download=name;a.click();
 }
 $('backup').onclick=()=>give('ride-wallet-backup.json','application/json',JSON.stringify(data));
 $('csv').onclick=()=>{
   const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
-  const rows=data.items.map(x=>[new Date(x.at).toLocaleDateString('en-CA'),x.cat,x.note,x.via,x.amt].map(q).join(','));
-  give('ride-expenses.csv','text/csv','\ufeffDate,Category,Note,Paid via,Amount\n'+rows.join('\n'));
+  const rows=data.trips.flatMap(t=>t.items.map(x=>[t.name,day(x.at),x.cat,x.note||'',x.via,x.payer||'Me',x.amt,x.litres||'',x.odo||''].map(q).join(',')));
+  give('ride-expenses.csv','text/csv','\ufeffTrip,Date,Category,Note,Paid via,Paid by,Amount,Litres,Odometer\n'+rows.join('\n'));
+};
+$('share').onclick=async()=>{
+  const text=summaryText(trip());
+  try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);say('Summary copied.')}}catch(e){}
 };
 $('restore').onchange=async e=>{
+  const before=data;
   try{
     const d=JSON.parse(await e.target.files[0].text());
-    if(!Array.isArray(d.items)||!d.items.every(x=>Number.isFinite(x.amt)&&Number.isFinite(x.at)))throw 0;
-    data={budget:+d.budget||0,items:d.items};save('Backup restored.');
-  }catch(err){$('status').textContent='That file is not a Ride wallet backup.'}
+    const items=d.trips?d.trips.flatMap(t=>t.items):d.items;
+    if(!Array.isArray(items)||!items.every(x=>Number.isFinite(x.amt)&&Number.isFinite(x.at)))throw 0;
+    data=upgrade(d);draw();resetExp();settingsForm();cardForm();save('Backup restored.');
+  }catch(err){data=before;draw();say('That file is not a Ride wallet backup.')}
   e.target.value='';
 };
-draw();
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(n=>n.toggleAttribute('aria-current',false));b.setAttribute('aria-current','page');
+  ['home','ride','stats','safety'].forEach(p=>$('p-'+p).hidden=p!==b.dataset.p);scrollTo(0,0);
+});
+document.querySelector('nav button').setAttribute('aria-current','page');
+resetExp();resetRide();settingsForm();cardForm();
 navigator.storage?.persist?.();
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready)
